@@ -149,6 +149,33 @@ def list_readings(book_id):
         ).fetchall()
 
 
+# ---------- 통계 ----------
+
+
+def genre_stats():
+    """장르별 완독 권수와 평균 별점을 장르 이름순으로 돌려준다.
+
+    - finished_books: 한 번이라도 다 읽은 책의 수. 같은 책을 여러 번 읽어도 1권으로 센다.
+    - avg_rating: 다 읽은 기록 중 별점이 있는 기록의 평균. 없으면 None.
+    책이 없는 장르도 완독 권수 0으로 나오도록 LEFT JOIN을 쓴다.
+    """
+    with connect() as conn:
+        return conn.execute(
+            """
+            SELECT genres.name AS genre,
+                   COUNT(DISTINCT CASE WHEN readings.finished_on IS NOT NULL
+                                       THEN books.id END) AS finished_books,
+                   ROUND(AVG(CASE WHEN readings.finished_on IS NOT NULL
+                                  THEN readings.rating END), 2) AS avg_rating
+            FROM genres
+            LEFT JOIN books ON books.genre_id = genres.id
+            LEFT JOIN readings ON readings.book_id = books.id
+            GROUP BY genres.id
+            ORDER BY genres.name
+            """
+        ).fetchall()
+
+
 # ---------- 메모 ----------
 
 

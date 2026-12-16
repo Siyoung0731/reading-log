@@ -12,7 +12,7 @@ st.title("📚 독서 기록")
 
 db.create_tables()  # 테이블이 이미 있으면 아무 일도 하지 않는다
 
-tab_shelf, tab_record, tab_memo = st.tabs(["책장", "기록하기", "메모"])
+tab_shelf, tab_record, tab_memo, tab_stats = st.tabs(["책장", "기록하기", "메모", "통계"])
 
 # 기록하기 탭을 먼저 처리해야, 방금 저장한 내용이 책장 탭 표에 바로 나타난다.
 with tab_record:
@@ -151,6 +151,35 @@ with tab_memo:
                 )
             else:
                 st.info("이 책에는 아직 메모가 없어요.")
+
+with tab_stats:
+    # 기록하기 탭에서 방금 저장한 내용도 반영되도록 여기서 다시 계산한다.
+    stats = db.genre_stats()
+    COUNT_COL = "완독 권수 (책 기준)"
+    RATING_COL = "평균 별점 (완독 기록 기준)"
+
+    if not any(row["finished_books"] for row in stats):
+        st.info("아직 다 읽은 책이 없어요. '기록하기' 탭에서 읽은 기록을 저장해 보세요.")
+    else:
+        stat_rows = [
+            {"장르": row["genre"], COUNT_COL: row["finished_books"], RATING_COL: row["avg_rating"]}
+            for row in stats
+        ]
+        st.dataframe(stat_rows, hide_index=True, use_container_width=True)
+        st.caption(
+            "완독 권수는 한 번이라도 다 읽은 책을 1권으로 세요(같은 책을 두 번 읽어도 1권). "
+            "평균 별점은 다 읽은 기록 중 별점을 매긴 기록만으로 계산해요."
+        )
+
+        st.subheader("장르별 완독 권수")
+        st.bar_chart(stat_rows, x="장르", y=COUNT_COL)
+
+        st.subheader("장르별 평균 별점")
+        rated_rows = [row for row in stat_rows if row[RATING_COL] is not None]
+        if rated_rows:
+            st.bar_chart(rated_rows, x="장르", y=RATING_COL)
+        else:
+            st.info("별점이 있는 완독 기록이 아직 없어요.")
 
 with tab_shelf:
     # 책마다 읽은 기록을 가져와서 한 줄씩 표에 담는다. 같은 책을 두 번 읽었으면 두 줄이 된다.
